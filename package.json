@@ -1,0 +1,45 @@
+{
+  "name": "fftv-launcher",
+  "version": "1.0.0",
+  "description": "Oficjalny launcher paczek FFTV / Dealereq",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win",
+    "build:mac": "electron-builder --mac",
+    "build": "electron-builder --win --mac"
+  },
+  "build": {
+    "appId": "pl.dealereq.fftv-launcher",
+    "productName": "FFTV Launcher",
+    "files": ["**/*", "!node_modules/.cache", "!*.md"],
+    "extraResources": [
+      { "from": "resources/packwiz-installer-bootstrap.jar", "to": "packwiz-installer-bootstrap.jar" }
+    ],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "assets/icon.ico"
+    },
+    "mac": {
+      "target": [{ "target": "dmg", "arch": ["x64", "arm64"] }],
+      "icon": "assets/icon.icns",
+      "category": "public.app-category.games"
+    },
+    "nsis": {
+      "oneClick": true,
+      "shortcutName": "FFTV Launcher"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "karolkuter-boop",
+      "repo": "fftv-launcher"
+    }
+  },
+  "dependencies": {
+    "electron-updater": "^6.1.7"
+  },
+  "devDependencies": {
+    "electron": "^29.0.0",
+    "electron-builder": "^24.9.1"
+  }
+}

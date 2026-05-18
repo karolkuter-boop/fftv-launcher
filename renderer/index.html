@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline';">
+  <title>FFTV Launcher</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Titlebar -->
+  <div id="titlebar">
+    <div id="titlebar-left">
+      <img src="../assets/icon.png" id="titlebar-icon" onerror="this.style.display='none'">
+      <span>FFTV Launcher</span>
+    </div>
+    <div id="titlebar-controls">
+      <button id="btn-min" title="Minimalizuj">─</button>
+      <button id="btn-close" title="Zamknij">✕</button>
+    </div>
+  </div>
+
+  <!-- Update banner -->
+  <div id="update-bar" class="hidden">
+    <span>🆕 Nowa wersja launchera gotowa do instalacji</span>
+    <button id="btn-update">Zainstaluj i uruchom ponownie</button>
+  </div>
+
+  <!-- App layout -->
+  <div id="app">
+
+    <!-- Sidebar -->
+    <aside id="sidebar">
+      <div id="logo-wrap">
+        <img src="../assets/icon.png" id="logo" onerror="this.style.display='none'">
+        <div id="logo-text">
+          <span class="logo-top">FFTV</span>
+          <span class="logo-bot">LAUNCHER</span>
+        </div>
+      </div>
+      <div id="pack-counter">Ładowanie...</div>
+      <div id="sidebar-footer">v<span id="app-version">1.0.0</span></div>
+    </aside>
+
+    <!-- Main -->
+    <main id="main">
+
+      <!-- Pack list view -->
+      <div id="view-list">
+        <div id="list-header">
+          <h2>Dostępne odcinki</h2>
+          <button id="btn-refresh" title="Odśwież listę">⟳</button>
+        </div>
+        <div id="pack-list"></div>
+      </div>
+
+      <!-- Launch view -->
+      <div id="view-launch" class="hidden">
+        <div id="launch-header">
+          <button id="btn-back">← Wróć</button>
+          <div>
+            <h2 id="launch-title"></h2>
+            <p id="launch-meta"></p>
+          </div>
+        </div>
+        <div id="launch-log"></div>
+        <div id="launch-actions">
+          <button id="btn-play" class="btn-play">▶&nbsp;&nbsp;GRAJ</button>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="renderer.js"></script>
+</body>
+</html>
