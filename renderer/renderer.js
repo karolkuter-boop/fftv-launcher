@@ -10,10 +10,97 @@ let javaInstallations = []
 document.getElementById('btn-min').addEventListener('click', () => api.minimize())
 document.getElementById('btn-close').addEventListener('click', () => api.close())
 
-// --- Auto-update ---
-api.onUpdateAvailable(() => document.getElementById('update-bar').classList.remove('hidden'))
-api.onUpdateDownloaded(() => document.getElementById('update-bar').classList.remove('hidden'))
-document.getElementById('btn-update').addEventListener('click', () => api.installUpdate())
+// --- Auto-update (launcher itself) ---
+let currentUpdateState = { status: 'idle' }
+let appVersion = '1.0.0'
+
+function fmtUpdateError(e) {
+  if (!e) return ''
+  const s = String(e).replace(/^Error:\s*/, '')
+  return s.length > 40 ? s.slice(0, 37) + '...' : s
+}
+
+function renderUpdateButton(state) {
+  currentUpdateState = state || { status: 'idle' }
+  const btn   = document.getElementById('btn-launcher-update')
+  const icon  = document.getElementById('update-icon')
+  const label = document.getElementById('update-label')
+  const sub   = document.getElementById('update-sub')
+
+  btn.classList.remove('has-update', 'checking', 'no-update', 'error', 'dev')
+
+  switch (currentUpdateState.status) {
+    case 'checking':
+      icon.textContent  = '↻'
+      label.textContent = 'Sprawdzam...'
+      sub.textContent   = 'v' + appVersion
+      btn.classList.add('checking')
+      btn.title = 'Sprawdzam dostępność aktualizacji'
+      break
+    case 'available':
+      icon.textContent  = '⬇'
+      label.textContent = 'Pobieranie...'
+      sub.textContent   = currentUpdateState.info ? 'v' + currentUpdateState.info.version : ''
+      btn.classList.add('has-update')
+      btn.title = 'Pobieranie nowej wersji'
+      break
+    case 'downloading': {
+      const pct = currentUpdateState.progress && typeof currentUpdateState.progress.percent === 'number'
+        ? Math.round(currentUpdateState.progress.percent) : 0
+      icon.textContent  = '⬇'
+      label.textContent = 'Pobieranie ' + pct + '%'
+      sub.textContent   = currentUpdateState.info ? 'v' + currentUpdateState.info.version : ''
+      btn.classList.add('has-update')
+      btn.title = 'Pobieranie nowej wersji (' + pct + '%)'
+      break
+    }
+    case 'downloaded':
+      icon.textContent  = '⚡'
+      label.textContent = 'AKTUALIZUJ'
+      sub.textContent   = currentUpdateState.info ? 'restart → v' + currentUpdateState.info.version : 'restart i instaluj'
+      btn.classList.add('has-update')
+      btn.title = 'Kliknij aby zrestartowac i zainstalowac' + (currentUpdateState.info ? ' v' + currentUpdateState.info.version : '')
+      break
+    case 'no-update':
+      icon.textContent  = '✓'
+      label.textContent = 'Aktualne'
+      sub.textContent   = 'v' + appVersion
+      btn.classList.add('no-update')
+      btn.title = 'Launcher jest aktualny'
+      break
+    case 'error':
+      icon.textContent  = '!'
+      label.textContent = 'Blad sprawdzania'
+      sub.textContent   = fmtUpdateError(currentUpdateState.error) || 'kliknij aby ponowic'
+      btn.classList.add('error')
+      btn.title = currentUpdateState.error || 'Sprawdzanie aktualizacji nie powiodlo sie'
+      break
+    case 'dev':
+      icon.textContent  = '⚠'
+      label.textContent = 'Tryb dev'
+      sub.textContent   = 'auto-update wylaczony'
+      btn.classList.add('dev')
+      btn.title = 'W trybie deweloperskim (npm start) auto-update jest wylaczony. Buduj installer aby testowac.'
+      break
+    default: // idle
+      icon.textContent  = '↻'
+      label.textContent = 'Sprawdz aktualizacje'
+      sub.textContent   = 'v' + appVersion
+      btn.title = 'Sprawdz dostepnosc nowej wersji launchera'
+  }
+}
+
+document.getElementById('btn-launcher-update').addEventListener('click', async () => {
+  const s = currentUpdateState.status
+  if (s === 'downloaded') {
+    await api.updateInstall()
+    return
+  }
+  if (s === 'checking' || s === 'downloading' || s === 'available' || s === 'dev') return
+  await api.updateCheck()
+})
+
+api.onUpdateState(renderUpdateButton)
 
 // --- Navigation ---
 document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -177,6 +264,58 @@ async function loadCatalog() {
   }
 }
 
+function renderIcon(icon) {
+  if (!icon) return '<div class="pack-icon empty"></div>'
+  if (/^https?:\/\//i.test(icon))
+    return '<div class="pack-icon"><img src="' + esc(icon) + '" alt="" onerror="this.style.display=\'none\'"></div>'
+  // emoji or plain text
+  return '<div class="pack-icon">' + esc(icon) + '</div>'
+}
+
+function statusBadge(pack) {
+  if (pack.install_status === 'up_to_date')
+    return '<span class="tag status-ok" title="Lokalna kopia odpowiada zdalnej paczce">&#x2713; AKTUALNA</span>'
+  if (pack.install_status === 'update_available')
+    return '<span class="tag status-update" title="Zdalna paczka jest nowsza - kliknij AKTUALIZUJ">&#x2191; AKTUALIZACJA</span>'
+  if (pack.install_status === 'unknown')
+    return '<span class="tag status-unknown" title="Instancja istnieje, ale brak metadanych do porownania">ZAINSTALOWANA</span>'
+  return ''
+}
+
+function actionButton(pack, i) {
+  if (pack.install_status === 'update_available')
+    return '<button class="btn-action btn-update" data-action="launch" data-i="' + i + '">&#x21BB; AKTUALIZUJ</button>'
+  if (pack.installed)
+    return '<button class="btn-action btn-run" data-action="launch" data-i="' + i + '">&#x25BA; URUCHOM</button>'
+  return '<button class="btn-action btn-install" data-action="launch" data-i="' + i + '">&#x2B07; INSTALUJ</button>'
+}
+
+function packTooltip(pack) {
+  var lines = []
+  if (pack.pack_version) lines.push('Wersja: ' + pack.pack_version)
+  if (pack.mc) {
+    var line = 'Minecraft ' + pack.mc
+    if (pack.loader) line += ' + ' + pack.loader + (pack.loader_version ? ' ' + pack.loader_version : '')
+    lines.push(line)
+  }
+  var st = pack.installed_state
+  if (st) {
+    if (st.last_sync_at) {
+      try { lines.push('Ostatni sync: ' + new Date(st.last_sync_at).toLocaleString('pl-PL')) }
+      catch(e) {}
+    }
+    if (pack.status === 'update_available') {
+      if (pack.pack_version && st.pack_version && pack.pack_version !== st.pack_version)
+        lines.push('  pack: ' + st.pack_version + ' -> ' + pack.pack_version)
+      if (pack.mc && st.mc && pack.mc !== st.mc)
+        lines.push('  MC: ' + st.mc + ' -> ' + pack.mc)
+      if (pack.loader_version && st.loader_version && pack.loader_version !== st.loader_version)
+        lines.push('  loader: ' + st.loader_version + ' -> ' + pack.loader_version)
+    }
+  }
+  return lines.join('\n')
+}
+
 function renderPacks(packs) {
   if (!packs.length) {
     document.getElementById('pack-list').innerHTML =
@@ -184,18 +323,40 @@ function renderPacks(packs) {
     return
   }
   const html = packs.map((pack, i) => {
-    const slug   = pack.status.toLowerCase().replace(/ /g, '-')
-    const status = '<span class="tag ' + slug + '">' + esc(pack.status) + '</span>'
+    const slug   = (pack.status || '').toLowerCase().replace(/ /g, '-')
+    const editorial = pack.status
+      ? '<span class="tag ' + slug + '">' + esc(pack.status) + '</span>'
+      : ''
     const series = (pack.series || []).map(s => '<span class="tag">' + esc(s) + '</span>').join('')
-    return '<div class="pack-card" data-i="' + i + '" role="button" tabindex="0">' +
-      '<div><div class="pack-name">' + esc(pack.title) + '</div>' +
-      '<div class="pack-tags">' + status + series + '</div></div>' +
-      '<span class="pack-arrow">&#x203A;</span></div>'
+    const planBtn = pack.notion_url
+      ? '<button class="btn-action btn-plan" data-action="plan" data-i="' + i + '" title="Otworz w Notion">PLAN</button>'
+      : ''
+    const action  = actionButton(pack, i)
+    const tooltip = packTooltip(pack)
+    return '<div class="pack-card"' + (tooltip ? ' title="' + esc(tooltip) + '"' : '') + '>' +
+      renderIcon(pack.icon) +
+      '<div class="pack-info">' +
+        '<div class="pack-name">' + esc(pack.title) + '</div>' +
+        '<div class="pack-tags">' + editorial + series + statusBadge(pack) + '</div>' +
+      '</div>' +
+      '<div class="pack-actions">' + planBtn + action + '</div>' +
+    '</div>'
   }).join('')
   document.getElementById('pack-list').innerHTML = html
-  document.querySelectorAll('.pack-card').forEach(el => {
-    el.addEventListener('click',   () => openLaunch(packs[+el.dataset.i]))
-    el.addEventListener('keydown', e => e.key === 'Enter' && openLaunch(packs[+el.dataset.i]))
+  document.querySelectorAll('[data-action="plan"]').forEach(el => {
+    el.addEventListener('click', e => {
+      e.stopPropagation()
+      const p = packs[+el.dataset.i]
+      if (p.notion_url) api.openUrl(p.notion_url)
+    })
+  })
+  document.querySelectorAll('[data-action="launch"]').forEach(el => {
+    el.addEventListener('click', e => {
+      e.stopPropagation()
+      openLaunch(packs[+el.dataset.i])
+      // auto-start the install/launch pipeline
+      setTimeout(() => document.getElementById('btn-play').click(), 0)
+    })
   })
 }
 
@@ -207,9 +368,47 @@ function openLaunch(pack) {
   document.getElementById('launch-meta').textContent  =
     'Status: ' + pack.status + '  ·  Seria: ' + ((pack.series || []).join(', ') || '—')
   document.getElementById('launch-log').innerHTML = ''
+
+  // Icon
+  const iconEl = document.getElementById('launch-icon')
+  iconEl.innerHTML = ''
+  iconEl.classList.toggle('empty', !pack.icon)
+  if (pack.icon) {
+    if (/^https?:\/\//i.test(pack.icon)) {
+      const img = document.createElement('img')
+      img.src = pack.icon
+      img.alt = ''
+      img.onerror = () => { img.style.display = 'none' }
+      iconEl.appendChild(img)
+    } else {
+      iconEl.textContent = pack.icon
+    }
+  }
+
+  // PLAN button
+  const planBtn = document.getElementById('btn-launch-plan')
+  planBtn.classList.toggle('hidden', !pack.notion_url)
+
+  // Play button — label based on install + sync status
   const btn = document.getElementById('btn-play')
-  btn.disabled    = false
-  btn.textContent = '►  GRAJ'
+  btn.disabled = false
+  if (pack.install_status === 'update_available') {
+    btn.innerHTML = '↻  AKTUALIZUJ I URUCHOM'
+  } else if (pack.installed) {
+    btn.innerHTML = '►  URUCHOM'
+  } else {
+    btn.innerHTML = '⬇  INSTALUJ I URUCHOM'
+  }
+
+  // Meta line with status hint
+  const meta = document.getElementById('launch-meta')
+  let metaParts = []
+  if (pack.status) metaParts.push('Status: ' + pack.status)
+  if (pack.series && pack.series.length) metaParts.push('Seria: ' + pack.series.join(', '))
+  if (pack.install_status === 'update_available') metaParts.push('AKTUALIZACJA DOSTĘPNA')
+  else if (pack.install_status === 'up_to_date') metaParts.push('lokalnie aktualna')
+  meta.textContent = metaParts.join('  ·  ')
+
   showView('launch')
 }
 
@@ -217,6 +416,10 @@ document.getElementById('btn-back').addEventListener('click', () => {
   if (isLaunching) return
   selectedPack = null
   goToPacks()
+})
+
+document.getElementById('btn-launch-plan').addEventListener('click', () => {
+  if (selectedPack && selectedPack.notion_url) api.openUrl(selectedPack.notion_url)
 })
 
 document.getElementById('btn-play').addEventListener('click', async () => {
@@ -230,10 +433,14 @@ document.getElementById('btn-play').addEventListener('click', async () => {
   const result = await api.launchPack(selectedPack)
   if (result.success) {
     btn.textContent = 'Gra uruchomiona!'
+    selectedPack.installed = true
+    selectedPack.install_status = 'up_to_date'
+    // Refresh catalog in background so badges/labels reflect the new state next time user goes back
+    loadCatalog().catch(() => {})
   } else {
-    btn.disabled    = false
-    btn.textContent = '►  SPROBUJ PONOWNIE'
-    isLaunching     = false
+    btn.disabled  = false
+    btn.innerHTML = '↻  SPROBUJ PONOWNIE'
+    isLaunching   = false
   }
 })
 
@@ -259,8 +466,8 @@ async function initSettingsView() {
   const labelMin  = document.getElementById('label-mem-min')
   const labelMax  = document.getElementById('label-mem-max')
 
-  sliderMin.value = s.memMin || 1024
-  sliderMax.value = s.memMax || 4096
+  sliderMin.value = s.memMin || 2048
+  sliderMax.value = s.memMax || 8192
   labelMin.textContent = fmtMem(sliderMin.value)
   labelMax.textContent = fmtMem(sliderMax.value)
   document.getElementById('input-jvm-args').value = s.jvmArgs || ''
@@ -278,9 +485,7 @@ async function initSettingsView() {
 
   await refreshJavaList(s.javaPath)
 
-  document.getElementById('java-select').addEventListener('change', e => {
-    document.getElementById('java-path-display').textContent = e.target.value || ''
-  })
+  document.getElementById('java-select').addEventListener('change', updateJavaPathDisplay)
 
   document.getElementById('btn-java-browse').addEventListener('click', async () => {
     const p = await api.javaBrowse()
@@ -293,7 +498,7 @@ async function initSettingsView() {
       sel.appendChild(opt)
     }
     sel.value = p
-    document.getElementById('java-path-display').textContent = p
+    updateJavaPathDisplay()
   })
 
   document.getElementById('btn-settings-save').addEventListener('click', saveSettingsUI)
@@ -318,16 +523,19 @@ async function refreshJavaList(savedPath) {
   sel.innerHTML = '<option value="">Wykrywam Jawe...</option>'
   try { javaInstallations = await api.javaDetect() } catch { javaInstallations = [] }
   sel.innerHTML = ''
-  if (!javaInstallations.length) {
-    const o = document.createElement('option')
-    o.value = ''
-    o.textContent = 'Nie znaleziono Javy - kliknij Przegladaj'
-    sel.appendChild(o)
-  }
+
+  // Always offer Auto as the first option
+  const auto = document.createElement('option')
+  auto.value = ''
+  auto.textContent = javaInstallations.length
+    ? '⚡ Auto — dobierz wersje pasujaca do paczki (rekomendowane)'
+    : '⚡ Auto — brak Javy wykrytej, kliknij Przegladaj'
+  sel.appendChild(auto)
+
   for (const j of javaInstallations) {
     const o = document.createElement('option')
     o.value = j.path
-    o.textContent = 'Java ' + j.version + '  -  ' + j.label
+    o.textContent = 'Java ' + j.version + '  —  ' + j.label
     sel.appendChild(o)
   }
   if (savedPath && !javaInstallations.some(j => j.path === savedPath)) {
@@ -336,8 +544,21 @@ async function refreshJavaList(savedPath) {
     o.textContent = savedPath
     sel.appendChild(o)
   }
-  sel.value = savedPath || (javaInstallations[0] ? javaInstallations[0].path : '')
-  document.getElementById('java-path-display').textContent = sel.value
+  sel.value = savedPath || ''
+  updateJavaPathDisplay()
+}
+
+function updateJavaPathDisplay() {
+  const sel = document.getElementById('java-select')
+  const hint = document.getElementById('java-path-display')
+  if (!sel.value) {
+    const versions = javaInstallations.map(j => j.version).sort((a,b) => b-a).join(', ')
+    hint.textContent = versions
+      ? 'Auto: launcher wybierze pasujaca do paczki (wykryto: ' + versions + ')'
+      : 'Auto: brak Javy wykrytej — packwiz/Prism moze nie wystartowac'
+  } else {
+    hint.textContent = sel.value
+  }
 }
 
 // --- Refresh catalog ---
@@ -356,6 +577,15 @@ function fmtMem(mb) {
 
 // --- Init ---
 ;(async () => {
+  try {
+    appVersion = await api.appVersion()
+    document.getElementById('app-version').textContent = appVersion
+  } catch(e) {}
+  try {
+    const st = await api.updateState()
+    renderUpdateButton(st)
+  } catch(e) { renderUpdateButton({ status: 'idle' }) }
+
   await loadAccount()
   await loadCatalog()
 })()

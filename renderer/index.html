@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://crafatar.com data:;">
+        content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:;">
   <title>FFTV Launcher</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -19,12 +19,6 @@
       <button id="btn-min"   title="Minimalizuj">&#x2500;</button>
       <button id="btn-close" title="Zamknij">&#x2715;</button>
     </div>
-  </div>
-
-  <!-- Update banner -->
-  <div id="update-bar" class="hidden">
-    <span>&#x1F195; Nowa wersja launchera gotowa do instalacji</span>
-    <button id="btn-update">Zainstaluj i uruchom ponownie</button>
   </div>
 
   <!-- App -->
@@ -65,7 +59,15 @@
         </button>
       </nav>
 
-      <div id="sidebar-footer">v<span id="app-version">1.0.0</span></div>
+      <div id="sidebar-footer">
+        <button id="btn-launcher-update" class="footer-btn" title="">
+          <span class="footer-icon" id="update-icon">&#x21BB;</span>
+          <span class="footer-text">
+            <span id="update-label" class="footer-label">Sprawdz aktualizacje</span>
+            <span id="update-sub"   class="footer-sub">v<span id="app-version">1.0.0</span></span>
+          </span>
+        </button>
+      </div>
     </aside>
 
     <!-- Main -->
@@ -87,13 +89,15 @@
       <div id="view-launch" class="view hidden">
         <div id="launch-header">
           <button id="btn-back">&#x2190; Wróc</button>
-          <div>
+          <div id="launch-icon" class="pack-icon"></div>
+          <div id="launch-title-wrap">
             <h2 id="launch-title"></h2>
-            <p  id="launch-meta" class="subtitle"></p>
+            <p id="launch-meta" class="subtitle"></p>
           </div>
         </div>
         <div id="launch-log"></div>
         <div id="launch-actions">
+          <button id="btn-launch-plan" class="btn-action btn-plan hidden">PLAN</button>
           <button id="btn-play" class="btn-play">&#x25BA;&nbsp;&nbsp;GRAJ</button>
         </div>
       </div>
@@ -110,23 +114,24 @@
           <section class="settings-section">
             <h3 class="section-title">&#x2615; Java</h3>
 
-            <label class="field-label">Instalacja Javy</label>
+            <label class="field-label">Java (Auto dobiera wersje pasujaca do paczki)</label>
             <div class="java-row">
               <select id="java-select"><option value="">&#x23F3; Wyszukiwanie...</option></select>
               <button id="btn-java-browse" class="btn-sm">Przegladaj...</button>
             </div>
             <div id="java-path-display" class="path-hint"></div>
+            <div class="field-hint">Domyslnie launcher sam dobiera Jawe per paczka (1.16- → 8, 1.17-1.20.4 → 17, 1.20.5+ → 21). Wybor recznej Javy nadpisuje to globalnie.</div>
 
             <label class="field-label mt">Minimalna pamiec RAM</label>
             <div class="slider-row">
-              <input type="range" id="slider-mem-min" min="512" max="4096" step="256" value="1024">
-              <span id="label-mem-min" class="mem-label">1024 MB</span>
+              <input type="range" id="slider-mem-min" min="512" max="16384" step="256" value="2048">
+              <span id="label-mem-min" class="mem-label">2 GB</span>
             </div>
 
             <label class="field-label mt">Maksymalna pamiec RAM</label>
             <div class="slider-row">
-              <input type="range" id="slider-mem-max" min="1024" max="16384" step="256" value="4096">
-              <span id="label-mem-max" class="mem-label">4096 MB</span>
+              <input type="range" id="slider-mem-max" min="1024" max="65536" step="512" value="8192">
+              <span id="label-mem-max" class="mem-label">8 GB</span>
             </div>
 
             <label class="field-label mt">Dodatkowe argumenty JVM</label>

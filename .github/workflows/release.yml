@@ -1,0 +1,32 @@
+name: Release
+
+# Triggered on push of a tag matching v*.*.* (e.g. v1.0.1).
+# Workflow: bump version w package.json -> commit -> tag -> push.
+# Najszybciej:  npm version patch  (robi commit+tag) then  git push --follow-tags
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write   # potrzebne aby electron-builder mogl utworzyc/zaktualizowac GitHub Release
+
+jobs:
+  release-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install deps
+        run: npm ci
+
+      - name: Build + publish Windows installer
+        run: npm run release:win
+        env:
+          # electron-builder uses this to upload artifacts to GitHub Releases
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

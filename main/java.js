@@ -142,4 +142,49 @@ function resolveJavaExe(customPath) {
   return list[0]?.path ?? 'java'   // fallback to PATH
 }
 
-module.exports = { detectJavaInstallations, resolveJavaExe }
+// ─── MC version → required Java major ──────────────────────────────────────
+// https://minecraft.wiki/w/Java_Edition_version_history (Java requirements)
+
+function requiredJavaMajor(mc) {
+  const m = String(mc || '').match(/^(\d+)\.(\d+)(?:\.(\d+))?/)
+  if (!m) return 21  // unknown → assume modern
+  const major = +m[1], minor = +m[2], patch = +(m[3] || 0)
+  if (major !== 1) return 21
+  // 1.20.5+ and 1.21+ require Java 21
+  if (minor >= 21) return 21
+  if (minor === 20 && patch >= 5) return 21
+  // 1.18 – 1.20.4 require Java 17
+  if (minor >= 18) return 17
+  // 1.17 requires Java 16 (17 also works)
+  if (minor === 17) return 17
+  // 1.16 and below: Java 8
+  return 8
+}
+
+// Pick best installed Java for the given MC version.
+// 1) exact major match, 2) higher major (compatible for modern MC), 3) any.
+// Returns { path, version, label } or null.
+function pickJavaForMinecraft(mc) {
+  const required = requiredJavaMajor(mc)
+  const all = detectJavaInstallations()
+  if (!all.length) return null
+
+  const exact = all.find(j => j.version === required)
+  if (exact) return exact
+
+  // For modern MC (≥1.17) a higher Java major works (e.g. Java 21 runs 1.20)
+  if (required >= 16) {
+    const newer = all.find(j => j.version >= required)
+    if (newer) return newer
+  }
+
+  // Last resort
+  return all[0]
+}
+
+module.exports = {
+  detectJavaInstallations,
+  resolveJavaExe,
+  requiredJavaMajor,
+  pickJavaForMinecraft,
+}

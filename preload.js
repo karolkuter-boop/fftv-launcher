@@ -5,13 +5,17 @@ contextBridge.exposeInMainWorld('api', {
   minimize: () => ipcRenderer.send('window-minimize'),
   close:    () => ipcRenderer.send('window-close'),
 
-  // Auto-update
-  installUpdate:      () => ipcRenderer.invoke('install-update'),
-  onUpdateAvailable:  (cb) => ipcRenderer.on('update-available',  () => cb()),
-  onUpdateDownloaded: (cb) => ipcRenderer.on('update-downloaded', () => cb()),
+  // Auto-update (launcher itself)
+  updateCheck:   () => ipcRenderer.invoke('update-check'),
+  updateInstall: () => ipcRenderer.invoke('update-install'),
+  updateState:   () => ipcRenderer.invoke('update-state-get'),
+  onUpdateState: (cb) => ipcRenderer.on('update-state', (_e, s) => cb(s)),
+  appVersion:    () => ipcRenderer.invoke('app-version'),
 
   // Catalog
-  fetchCatalog: () => ipcRenderer.invoke('fetch-catalog'),
+  fetchCatalog:   () => ipcRenderer.invoke('fetch-catalog'),
+  packInstalled:  (packId) => ipcRenderer.invoke('pack-installed', packId),
+  packStatus:     (pack)   => ipcRenderer.invoke('pack-status', pack),
 
   // Launch
   launchPack:       (pack) => ipcRenderer.invoke('launch-pack', pack),

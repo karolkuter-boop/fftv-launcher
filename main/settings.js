@@ -12,7 +12,7 @@ function loadSettings() {
   try {
     return JSON.parse(fs.readFileSync(settingsPath(), 'utf8'))
   } catch(e) {
-    return { javaPath: '', memMin: 1024, memMax: 4096, jvmArgs: '' }
+    return { javaPath: '', memMin: 2048, memMax: 8192, jvmArgs: '' }
   }
 }
 
