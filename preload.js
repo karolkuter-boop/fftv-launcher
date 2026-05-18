@@ -1,13 +1,37 @@
 const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('api', {
-  minimize:       () => ipcRenderer.send('window-minimize'),
-  close:          () => ipcRenderer.send('window-close'),
-  fetchCatalog:   () => ipcRenderer.invoke('fetch-catalog'),
-  launchPack:     (pack) => ipcRenderer.invoke('launch-pack', pack),
-  installUpdate:  () => ipcRenderer.invoke('install-update'),
+  // Window
+  minimize: () => ipcRenderer.send('window-minimize'),
+  close:    () => ipcRenderer.send('window-close'),
 
-  onUpdateAvailable: (cb) => ipcRenderer.on('update-available', cb),
-  onUpdateDownloaded: (cb) => ipcRenderer.on('update-downloaded', cb),
-  onLaunchProgress: (cb) => ipcRenderer.on('launch-progress', (_e, data) => cb(data)),
+  // Auto-update
+  installUpdate:      () => ipcRenderer.invoke('install-update'),
+  onUpdateAvailable:  (cb) => ipcRenderer.on('update-available',  () => cb()),
+  onUpdateDownloaded: (cb) => ipcRenderer.on('update-downloaded', () => cb()),
+
+  // Catalog
+  fetchCatalog: () => ipcRenderer.invoke('fetch-catalog'),
+
+  // Launch
+  launchPack:       (pack) => ipcRenderer.invoke('launch-pack', pack),
+  onLaunchProgress: (cb)   => ipcRenderer.on('launch-progress', (_e, d) => cb(d)),
+
+  // Account (reads from Prism Launcher accounts.json)
+  accountGet:     () => ipcRenderer.invoke('account-get'),
+  accountList:    () => ipcRenderer.invoke('account-list'),
+  accountLogin:   () => ipcRenderer.invoke('account-login'),   // opens Prism
+  accountLogout:  () => ipcRenderer.invoke('account-logout'),  // opens Prism
+  accountRefresh: () => ipcRenderer.invoke('account-refresh'), // re-reads Prism
+
+  // Settings
+  settingsGet:  () => ipcRenderer.invoke('settings-get'),
+  settingsSave: (patch) => ipcRenderer.invoke('settings-save', patch),
+
+  // Java
+  javaDetect: () => ipcRenderer.invoke('java-detect'),
+  javaBrowse: () => ipcRenderer.invoke('java-browse'),
+
+  // Misc
+  openUrl: (url) => ipcRenderer.send('open-url', url),
 })

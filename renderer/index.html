@@ -2,7 +2,8 @@
 <html lang="pl">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline';">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://crafatar.com data:;">
   <title>FFTV Launcher</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -15,22 +16,23 @@
       <span>FFTV Launcher</span>
     </div>
     <div id="titlebar-controls">
-      <button id="btn-min" title="Minimalizuj">─</button>
-      <button id="btn-close" title="Zamknij">✕</button>
+      <button id="btn-min"   title="Minimalizuj">&#x2500;</button>
+      <button id="btn-close" title="Zamknij">&#x2715;</button>
     </div>
   </div>
 
   <!-- Update banner -->
   <div id="update-bar" class="hidden">
-    <span>🆕 Nowa wersja launchera gotowa do instalacji</span>
+    <span>&#x1F195; Nowa wersja launchera gotowa do instalacji</span>
     <button id="btn-update">Zainstaluj i uruchom ponownie</button>
   </div>
 
-  <!-- App layout -->
+  <!-- App -->
   <div id="app">
 
     <!-- Sidebar -->
     <aside id="sidebar">
+
       <div id="logo-wrap">
         <img src="../assets/icon.png" id="logo" onerror="this.style.display='none'">
         <div id="logo-text">
@@ -38,34 +40,143 @@
           <span class="logo-bot">LAUNCHER</span>
         </div>
       </div>
-      <div id="pack-counter">Ładowanie...</div>
+
+      <!-- Account card -->
+      <div id="account-card" title="Kliknij aby zarzadzac kontem">
+        <div id="account-avatar-wrap">
+          <img id="account-avatar" src="" alt="">
+          <div id="account-avatar-placeholder">?</div>
+        </div>
+        <div id="account-info">
+          <div id="account-name">Nie zalogowano</div>
+          <div id="account-status">Kliknij aby sie zalogowac</div>
+        </div>
+      </div>
+
+      <!-- Nav -->
+      <nav id="nav">
+        <button class="nav-btn active" data-view="packs">
+          <span class="nav-icon">&#x1F3AE;</span>
+          <span>Odcinki</span>
+        </button>
+        <button class="nav-btn" data-view="settings">
+          <span class="nav-icon">&#x2699;&#xFE0F;</span>
+          <span>Ustawienia</span>
+        </button>
+      </nav>
+
       <div id="sidebar-footer">v<span id="app-version">1.0.0</span></div>
     </aside>
 
     <!-- Main -->
     <main id="main">
 
-      <!-- Pack list view -->
-      <div id="view-list">
+      <!-- PACKS -->
+      <div id="view-packs" class="view">
         <div id="list-header">
-          <h2>Dostępne odcinki</h2>
-          <button id="btn-refresh" title="Odśwież listę">⟳</button>
+          <div>
+            <h2>Dostepne odcinki</h2>
+            <div id="pack-counter" class="subtitle">Ladowanie...</div>
+          </div>
+          <button id="btn-refresh" title="Odswiez liste">&#x27F3;</button>
         </div>
         <div id="pack-list"></div>
       </div>
 
-      <!-- Launch view -->
-      <div id="view-launch" class="hidden">
+      <!-- LAUNCH -->
+      <div id="view-launch" class="view hidden">
         <div id="launch-header">
-          <button id="btn-back">← Wróć</button>
+          <button id="btn-back">&#x2190; Wróc</button>
           <div>
             <h2 id="launch-title"></h2>
-            <p id="launch-meta"></p>
+            <p  id="launch-meta" class="subtitle"></p>
           </div>
         </div>
         <div id="launch-log"></div>
         <div id="launch-actions">
-          <button id="btn-play" class="btn-play">▶&nbsp;&nbsp;GRAJ</button>
+          <button id="btn-play" class="btn-play">&#x25BA;&nbsp;&nbsp;GRAJ</button>
+        </div>
+      </div>
+
+      <!-- SETTINGS -->
+      <div id="view-settings" class="view hidden">
+        <div class="view-header">
+          <h2>Ustawienia</h2>
+          <p class="subtitle">Java i pamiec RAM dla Minecraft</p>
+        </div>
+
+        <div class="settings-body">
+
+          <section class="settings-section">
+            <h3 class="section-title">&#x2615; Java</h3>
+
+            <label class="field-label">Instalacja Javy</label>
+            <div class="java-row">
+              <select id="java-select"><option value="">&#x23F3; Wyszukiwanie...</option></select>
+              <button id="btn-java-browse" class="btn-sm">Przegladaj...</button>
+            </div>
+            <div id="java-path-display" class="path-hint"></div>
+
+            <label class="field-label mt">Minimalna pamiec RAM</label>
+            <div class="slider-row">
+              <input type="range" id="slider-mem-min" min="512" max="4096" step="256" value="1024">
+              <span id="label-mem-min" class="mem-label">1024 MB</span>
+            </div>
+
+            <label class="field-label mt">Maksymalna pamiec RAM</label>
+            <div class="slider-row">
+              <input type="range" id="slider-mem-max" min="1024" max="16384" step="256" value="4096">
+              <span id="label-mem-max" class="mem-label">4096 MB</span>
+            </div>
+
+            <label class="field-label mt">Dodatkowe argumenty JVM</label>
+            <input type="text" id="input-jvm-args" class="text-input"
+                   placeholder="-XX:+UseG1GC -XX:+UnlockExperimentalVMOptions">
+            <div class="field-hint">Zostaw puste jesli nie wiesz co wpisac.</div>
+          </section>
+
+          <div class="settings-actions">
+            <button id="btn-settings-save" class="btn-primary">&#x1F4BE; Zapisz ustawienia</button>
+            <span id="settings-saved-msg" class="saved-msg hidden">&#x2705; Zapisano!</span>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- ACCOUNT MODAL -->
+      <div id="account-modal" class="modal hidden">
+        <div class="modal-box">
+          <div class="modal-header">
+            <h3>Konto Minecraft</h3>
+            <button id="btn-modal-close" class="btn-icon modal-close">&#x2715;</button>
+          </div>
+
+          <div id="modal-logged-out">
+            <p class="modal-hint">
+              Aby sie zalogowac, otworz <strong>Prism Launcher</strong> i dodaj konto Microsoft
+              w ustawieniach. Nastepnie wróc tutaj i kliknij <em>Odswierz</em>.
+            </p>
+            <button id="btn-open-prism" class="btn-primary btn-full">&#x1F680; Otworz Prism Launcher</button>
+            <button id="btn-account-refresh" class="btn-secondary btn-full" style="margin-top:8px">&#x27F3; Odswierz konto</button>
+            <div id="login-error" class="login-error hidden"></div>
+          </div>
+
+          <div id="modal-logged-in" class="hidden">
+            <div class="modal-account-row">
+              <img id="modal-avatar" src="" alt="">
+              <div>
+                <div id="modal-username" class="modal-username"></div>
+                <div id="modal-uuid"     class="modal-uuid"></div>
+              </div>
+            </div>
+            <button id="btn-manage-prism" class="btn-secondary btn-full">&#x2699;&#xFE0F; Zarzadzaj w Prism Launcher</button>
+            <button id="btn-account-refresh2" class="btn-secondary btn-full" style="margin-top:8px">&#x27F3; Odswierz konto</button>
+          </div>
+
+          <div id="modal-loading" class="hidden modal-loading">
+            <div class="spinner"></div>
+            <span id="modal-loading-msg">Ladowanie...</span>
+          </div>
         </div>
       </div>
 
